@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Control Térmico IoT</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "TU_API_KEY",
+  databaseURL: "TU_DATABASE_URL"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// ---------- REFERENCIAS ----------
+const controlRef = ref(db, "control");
+const sensoresRef = ref(db, "sensores");
+const seguridadRef = ref(db, "seguridad");
+
+// ---------- LOGIN ----------
+window.login = async () => {
+  const { value } = await Swal.fire({
+    title: "Ingrese clave",
+    input: "password",
+    inputPlaceholder: "Clave",
+    confirmButtonText: "Ingresar",
+    showCancelButton: false
+  });
+
+  if (!value) return;
+
+  onValue(seguridadRef, snap => {
+    if (snap.val().clave === value) {
+      set(ref(db, "seguridad/bloqueado"), false);
+      Swal.fire("Acceso permitido", "", "success");
+    } else {
+      Swal.fire("Clave incorrecta", "", "error");
+    }
+  }, { once: true });
+};
+
+// ---------- MODO ----------
+window.setModo = modo => {
+  set(ref(db, "control/modo"), modo);
+};
+
+// ---------- MANUAL ----------
+window.setManual = (dispositivo, estado) => {
+  set(ref(db, "control/" + dispositivo), estado);
+};
+
+// ---------- AUTO ----------
+window.setAuto = () => {
+  const temp = parseFloat(document.getElementById("tempObj").value);
+  set(ref(db, "control/temp_objetivo"), temp);
+};
+
+// ---------- ESCUCHAS ----------
+onValue(controlRef, snap => {
+  const d = snap.val();
+  document.getElementById("modo").innerText = d.modo;
+});
+
+onValue(sensoresRef, snap => {
+  const d = snap.val();
+  document.getElementById("t1").innerText = d.t1 ?? "--";
+  document.getElementById("t2").innerText = d.t2 ?? "--";
+  document.getElementById("t3").innerText = d.t3 ?? "--";
+  document.getElementById("t4").innerText = d.t4 ?? "--";
+  document.getElementById("avg").innerText = d.promedio ?? "--";
+});
+
+onValue(seguridadRef, snap => {
+  const bloqueado = snap.val().bloqueado;
+  document.getElementById("lock").innerText = bloqueado ? "🔒 BLOQUEADO" : "🔓 DESBLOQUEADO";
+});
+</script>
+</head>
+
+<body class="bg-slate-900 text-white min-h-screen flex justify-center items-center">
+
+<div class="bg-slate-800 p-6 rounded-xl w-full max-w-md space-y-5 shadow-xl">
+
+<h1 class="text-xl font-bold text-center">Control Térmico IoT</h1>
+
+<div class="text-center font-mono" id="lock">🔒</div>
+
+<button onclick="login()" class="w-full bg-indigo-600 py-2 rounded">Ingresar clave</button>
+
+<hr>
+
+<div class="space-y-2">
+<p><b>Modo:</b> <span id="modo">---</span></p>
+<button onclick="setModo('AUTO')" class="w-full bg-emerald-600 py-2 rounded">Modo Automático</button>
+<button onclick="setModo('MANUAL')" class="w-full bg-amber-600 py-2 rounded">Modo Manual</button>
+</div>
+
+<hr>
+
+<div class="space-y-2">
+<p class="font-semibold">Modo Automático</p>
+<input id="tempObj" type="number" step="0.1" placeholder="Temp objetivo" class="w-full p-2 rounded text-black">
+<button onclick="setAuto()" class="w-full bg-blue-600 py-2 rounded">Guardar</button>
+</div>
+
+<hr>
+
+<div class="space-y-2">
+<p class="font-semibold">Modo Manual</p>
+<button onclick="setManual('calentador',true)" class="w-full bg-red-600 py-2 rounded">🔥 Encender Calentador</button>
+<button onclick="setManual('calentador',false)" class="w-full bg-gray-600 py-2 rounded">Apagar Calentador</button>
+
+<button onclick="setManual('enfriador',true)" class="w-full bg-cyan-600 py-2 rounded">❄️ Encender Enfriador</button>
+<button onclick="setManual('enfriador',false)" class="w-full bg-gray-600 py-2 rounded">Apagar Enfriador</button>
+</div>
+
+<hr>
+
+<div class="grid grid-cols-2 gap-2 text-center text-sm font-mono">
+<div>T1: <span id="t1">--</span></div>
+<div>T2: <span id="t2">--</span></div>
+<div>T3: <span id="t3">--</span></div>
+<div>T4: <span id="t4">--</span></div>
+<div class="col-span-2">Promedio: <span id="avg">--</span></div>
+</div>
+
+</div>
+</body>
+</html>
